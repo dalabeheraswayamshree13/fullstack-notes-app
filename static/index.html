@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Notes App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f8;
+            margin: 0;
+            padding: 30px;
+        }
+
+        h2 {
+            margin-top: 30px;
+        }
+
+        input, textarea {
+            display: block;
+            margin: 10px 0;
+            width: 100%;
+            max-width: 400px;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 8px 14px;
+            margin-right: 10px;
+            border-radius: 6px;
+            border: none;
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .note {
+            background: white;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            max-width: 500px;
+        }
+
+        #notesSection {
+            display: none;
+            margin-top: 30px;
+        }
+
+        hr {
+            margin: 30px 0;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Register</h2>
+<input type="text" id="reg_username" placeholder="Username">
+<input type="password" id="reg_password" placeholder="Password">
+<button onclick="register()">Register</button>
+
+<hr>
+
+<h2>Login</h2>
+<input type="text" id="login_username" placeholder="Username">
+<input type="password" id="login_password" placeholder="Password">
+<button onclick="login()">Login</button>
+
+<hr>
+
+<div id="notesSection">
+    <h2>Add Note</h2>
+    <input type="text" id="title" placeholder="Title">
+    <textarea id="content" placeholder="Content"></textarea>
+    <button onclick="addNote()">Add Note</button>
+    <button onclick="logout()">Logout</button>
+
+    <h2>Your Notes</h2>
+    <div id="notes"></div>
+</div>
+
+<script>
+
+let user_id = localStorage.getItem("user_id");
+
+if (user_id) {
+    document.getElementById("notesSection").style.display = "block";
+    getNotes();
+}
+
+function register() {
+    const username = document.getElementById("reg_username").value;
+    const password = document.getElementById("reg_password").value;
+
+    fetch("/register", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ username, password })
+    })
+    .then(res => res.json())
+    .then(data => alert(data.message));
+}
+
+function login() {
+    const username = document.getElementById("login_username").value;
+    const password = document.getElementById("login_password").value;
+
+    fetch("/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ username, password })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.user_id) {
+            localStorage.setItem("user_id", data.user_id);
+            user_id = data.user_id;
+            alert("Login Successful!");
+            document.getElementById("notesSection").style.display = "block";
+            getNotes();
+        } else {
+            alert("Invalid Credentials");
+        }
+    });
+}
+
+function logout() {
+    localStorage.removeItem("user_id");
+    location.reload();
+}
+
+function addNote() {
+    const title = document.getElementById("title").value;
+    const content = document.getElementById("content").value;
+
+    fetch("/notes", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ title, content, user_id })
+    })
+    .then(res => res.json())
+    .then(data => {
+        alert(data.message);
+        getNotes();
+    });
+}
+
+function getNotes() {
+    fetch(`/notes/${user_id}`)
+    .then(res => res.json())
+    .then(data => {
+        const notesDiv = document.getElementById("notes");
+        notesDiv.innerHTML = "";
+
+        data.forEach(note => {
+            notesDiv.innerHTML += `
+                <div class="note">
+                    <h4>${note[1]}</h4>
+                    <p>${note[2]}</p>
+                    <button onclick="editNote(${note[0]}, '${note[1]}', '${note[2]}')">Edit</button>
+                    <button onclick="deleteNote(${note[0]})">Delete</button>
+                </div>
+            `;
+        });
+    });
+}
+
+function editNote(id, oldTitle, oldContent) {
+    const newTitle = prompt("Edit Title:", oldTitle);
+    const newContent = prompt("Edit Content:", oldContent);
+
+    if (newTitle && newContent) {
+        fetch(`/notes/${id}`, {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ title: newTitle, content: newContent })
+        })
+        .then(res => res.json())
+        .then(data => {
+            alert(data.message);
+            getNotes();
+        });
+    }
+}
+
+function deleteNote(id) {
+    fetch(`/notes/${id}`, {
+        method: "DELETE"
+    })
+    .then(res => res.json())
+    .then(data => {
+        alert(data.message);
+        getNotes();
+    });
+}
+
+</script>
+
+</body>
+</html>
